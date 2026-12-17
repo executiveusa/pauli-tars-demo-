@@ -300,12 +300,28 @@
       .then(renderTrail).catch(() => {})
       .finally(() => { trailPollPending = false; });
   }
+  // A command is not safe to repeat after an uncertain network outcome.
+  // Never abort or auto-retry a side-effecting POST; disable duplicates
+  // while it is in flight and show a visible error if confirmation fails.
+  let trailCommandPending = false;
   function sendTrail(text) {
-    boundedFetch('/api/trailmixx/command', {
+    if (trailCommandPending) return;
+    trailCommandPending = true;
+    trailPlay.disabled = true;
+    trailNext.disabled = true;
+    fetch('/api/trailmixx/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, source: 'bars-intro' })
-    }, 8000).then(r => r.ok ? r.json() : null).then(d => { if (d && d.state) renderTrail(d.state); }).catch(() => {});
+    })
+      .then(r => { if (!r.ok) throw new Error('Trail command failed'); return r.json(); })
+      .then(d => { if (d && d.state) renderTrail(d.state); })
+      .catch(() => { trailNow.textContent = 'Command not confirmed — check player state'; })
+      .finally(() => {
+        trailCommandPending = false;
+        trailPlay.disabled = false;
+        trailNext.disabled = false;
+      });
   }
   trailPlay.addEventListener('click', () => sendTrail(trailPlaying ? 'pause' : 'play'));
   trailNext.addEventListener('click', () => sendTrail('next'));
