@@ -42,7 +42,7 @@ if re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) != [
     "/api/trailmixx/command",
 ]:
     raise SystemExit("unexpected frontdoor fetch target; audit before exposing a new endpoint")
-if len(re.findall(r"\bfetch\(", HTML)) != 1:
+if len(re.findall(r"\bfetch\s*\(", HTML)) != 1:
     raise SystemExit("frontdoor must not add direct fetch() callsites outside boundedFetch")
 if re.search(r"\btars\b", HTML, re.I):
     raise SystemExit("legacy TARS product copy in BARS frontdoor")
