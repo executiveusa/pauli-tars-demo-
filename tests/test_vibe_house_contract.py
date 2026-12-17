@@ -20,5 +20,8 @@ assert 'cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"' in
 assert 'cp -a "$REPO_ROOT/.vibe/." ' not in build
 assert "VIBE-HOUSE-ADAPTER.md" in agents
 assert "two security audits" in (ROOT/"docs/VIBE-HOUSE-ADAPTER.md").read_text()
+assert 'EXPECTED_VIBE_SKILL_BLOB="965b4ae6cacae7f270f313ed29cb00f69062c12d"' in build
+assert 'git hash-object "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md"' in build
+assert 'm.get("sourceCommit") == o.get("vibe_house_source_commit")' in build
 assert "status=BUILT_NOT_VERIFIED" in build
 print("PASS BARS pinned House skill, manifest, agent entrypoint, and Hermes overlay")
