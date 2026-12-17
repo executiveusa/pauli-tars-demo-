@@ -23,8 +23,12 @@ required = [
     'id="trailNext"',
     "prefers-reduced-motion",
     "window.location.href = '/agent'",
-    "fetch('/api/trailmixx/state')",
-    "fetch('/api/trailmixx/command'",
+    "boundedFetch('/api/trailmixx/state')",
+    "boundedFetch('/api/trailmixx/command'",
+    "AbortController",
+    "controller.abort()",
+    "clearTimeout(timer)",
+    "trailPollPending",
     "method: 'POST'",
     "source: 'bars-intro'",
 ]
@@ -32,7 +36,7 @@ missing = [needle for needle in required if needle not in HTML]
 assert not missing, f"current watercolor frontdoor contract missing: {missing}"
 
 # Allow only the explicit media controls on the public frontdoor.
-assert re.findall(r"fetch\(['\"]([^'\"]+)['\"]", HTML) == [
+assert re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) == [
     "/api/trailmixx/state",
     "/api/trailmixx/command",
 ], "unexpected frontdoor fetch target; audit before exposing a new endpoint"
