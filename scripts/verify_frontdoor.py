@@ -37,10 +37,10 @@ if missing:
     raise SystemExit(f"current watercolor frontdoor contract missing: {missing}")
 
 # Allow only the explicit media controls on the public frontdoor.
-assert re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) == [
+if re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) != [
     "/api/trailmixx/state",
     "/api/trailmixx/command",
-],
+]:
     raise SystemExit("unexpected frontdoor fetch target; audit before exposing a new endpoint")
 if len(re.findall(r"\bfetch\(", HTML)) != 1:
     raise SystemExit("frontdoor must not add direct fetch() callsites outside boundedFetch")
