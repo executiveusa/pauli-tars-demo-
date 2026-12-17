@@ -24,11 +24,14 @@ required = [
     "prefers-reduced-motion",
     "window.location.href = '/agent'",
     "boundedFetch('/api/trailmixx/state')",
-    "boundedFetch('/api/trailmixx/command'",
+    "fetch('/api/trailmixx/command'",
     "AbortController",
     "controller.abort()",
     "clearTimeout(timer)",
     "trailPollPending",
+    "trailCommandPending",
+    "trailPlay.disabled = true",
+    "Command not confirmed",
     "method: 'POST'",
     "source: 'bars-intro'",
 ]
@@ -36,14 +39,16 @@ missing = [needle for needle in required if needle not in HTML]
 if missing:
     raise SystemExit(f"current watercolor frontdoor contract missing: {missing}")
 
-# Allow only the explicit media controls on the public frontdoor.
-if re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) != [
-    "/api/trailmixx/state",
-    "/api/trailmixx/command",
-]:
-    raise SystemExit("unexpected frontdoor fetch target; audit before exposing a new endpoint")
-if len(re.findall(r"\bfetch\s*\(", HTML)) != 1:
-    raise SystemExit("frontdoor must not add direct fetch() callsites outside boundedFetch")
+# The only direct fetches allowed are the bounded helper and the acknowledged
+# side-effecting Trail Mixx POST (which must not be aborted).
+if re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) != ["/api/trailmixx/state"]:
+    raise SystemExit("unexpected bounded frontdoor endpoint")
+if len(re.findall(r"\bfetch\s*\(", HTML)) != 2:
+    raise SystemExit("frontdoor added an unreviewed direct fetch call")
+if "fetch('/api/trailmixx/command'" not in HTML:
+    raise SystemExit("Trail Mixx command request missing")
+if "trailCommandPending = true" not in HTML or "trailCommandPending = false" not in HTML:
+    raise SystemExit("side-effecting Trail Mixx commands must be single-flight")
 if re.search(r"\btars\b", HTML, re.I):
     raise SystemExit("legacy TARS product copy in BARS frontdoor")
 if '"/agent"' not in SERVER or "frontdoor.html" not in SERVER:
