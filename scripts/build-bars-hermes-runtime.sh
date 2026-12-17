@@ -98,12 +98,17 @@ for rel in "${optional[@]}"; do copy_skill "$rel" optional; done
 }
 # Pin both the source commit and exact skill body; never package local drift as House law.
 EXPECTED_VIBE_SKILL_BLOB="965b4ae6cacae7f270f313ed29cb00f69062c12d"
+command -v git >/dev/null 2>&1 || { echo "git required for pinned Vibe House verification" >&2; exit 74; }
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "Git metadata required for attribute-aware House hash verification" >&2; exit 75; }
 ACTUAL_VIBE_SKILL_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".agents/skills/vibe-engineering/SKILL.md" "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md")
 [[ "$ACTUAL_VIBE_SKILL_BLOB" == "$EXPECTED_VIBE_SKILL_BLOB" ]] || {
   echo "Vibe House skill body diverged from pinned source" >&2
   exit 72
 }
-python3 - "$REPO_ROOT/.vibe/manifest.json" "$REPO_ROOT/bars/hermes-overlay.json" <<'PY'
+PYTHON_BIN=${PYTHON_BIN:-python3}
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN=python
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "Python required for House contract" >&2; exit 73; }
+"$PYTHON_BIN" - "$REPO_ROOT/.vibe/manifest.json" "$REPO_ROOT/bars/hermes-overlay.json" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as f:
     m = json.load(f)
@@ -126,9 +131,9 @@ cp -a "$REPO_ROOT/.agents/skills/composio/." "$OUTPUT/skills/composio/"
 cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"
 cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"
 cp -a "$REPO_ROOT/bars/skills/live-registry.json" "$OUTPUT/bars/skills/live-registry.json"
-python -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
-python -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
-python -m json.tool "$OUTPUT/.vibe/manifest.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/.vibe/manifest.json" >/dev/null
 
 echo "installed: skills/bars-skill-router"
 echo "installed: skills/composio"
