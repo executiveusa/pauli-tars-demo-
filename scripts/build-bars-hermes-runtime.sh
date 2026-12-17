@@ -105,6 +105,12 @@ ACTUAL_VIBE_SKILL_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".agents/skills/
   echo "Vibe House skill body diverged from pinned source" >&2
   exit 72
 }
+EXPECTED_VIBE_MANIFEST_BLOB="912796062a554fa6cdda6ebb121e85ad1c1964ef"
+ACTUAL_VIBE_MANIFEST_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".vibe/manifest.json" "$REPO_ROOT/.vibe/manifest.json")
+[[ "$ACTUAL_VIBE_MANIFEST_BLOB" == "$EXPECTED_VIBE_MANIFEST_BLOB" ]] || {
+  echo "Vibe House manifest body diverged from pinned BARS contract" >&2
+  exit 76
+}
 PYTHON_BIN=${PYTHON_BIN:-python3}
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN=python
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "Python required for House contract" >&2; exit 73; }
@@ -129,7 +135,7 @@ PY
 mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/skills/vibe-engineering" "$OUTPUT/.vibe" "$OUTPUT/bars/skills"
 cp -a "$REPO_ROOT/.agents/skills/bars-skill-router/." "$OUTPUT/skills/bars-skill-router/"
 cp -a "$REPO_ROOT/.agents/skills/composio/." "$OUTPUT/skills/composio/"
-cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"
+cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md" "$OUTPUT/skills/vibe-engineering/SKILL.md"
 cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"
 cp -a "$REPO_ROOT/bars/skills/live-registry.json" "$OUTPUT/bars/skills/live-registry.json"
 "$PYTHON_BIN" -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
