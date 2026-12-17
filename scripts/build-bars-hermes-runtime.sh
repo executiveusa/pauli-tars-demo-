@@ -104,7 +104,7 @@ mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/s
 cp -a "$REPO_ROOT/.agents/skills/bars-skill-router/." "$OUTPUT/skills/bars-skill-router/"
 cp -a "$REPO_ROOT/.agents/skills/composio/." "$OUTPUT/skills/composio/"
 cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"
-cp -a "$REPO_ROOT/.vibe/." "$OUTPUT/.vibe/"
+cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"
 cp -a "$REPO_ROOT/bars/skills/live-registry.json" "$OUTPUT/bars/skills/live-registry.json"
 python -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
 python -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
