@@ -101,6 +101,6 @@ with tempfile.TemporaryDirectory(prefix="bars-vibe-house-") as tmp:
         cwd=bad_repo, capture_output=True, text=True, check=False,
     )
     if bad.returncode == 0 or "manifest sourceCommit diverged" not in bad.stderr:
-        raise AssertionError("mutated Vibe House sourceCommit must fail closed")
+        raise AssertionError(f"mutated Vibe House sourceCommit must fail closed (exit={bad.returncode}; stderr={bad.stderr[-900:]!r})")
     print("PASS: mutated manifest rejected by real runtime builder")
 print("PASS: BARS actual Hermes overlay includes pinned Vibe law and manifest only")
