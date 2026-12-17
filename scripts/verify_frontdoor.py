@@ -40,7 +40,8 @@ assert re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) == [
     "/api/trailmixx/state",
     "/api/trailmixx/command",
 ], "unexpected frontdoor fetch target; audit before exposing a new endpoint"
-assert len(re.findall(r"\bfetch\(", HTML)) == 1, "frontdoor must not add direct fetch() callsites outside boundedFetch"\nassert not re.search(r"\btars\b", HTML, re.I), "legacy TARS product copy in BARS frontdoor"
+assert len(re.findall(r"\bfetch\(", HTML)) == 1, "frontdoor must not add direct fetch() callsites outside boundedFetch"
+assert not re.search(r"\btars\b", HTML, re.I), "legacy TARS product copy in BARS frontdoor"
 assert '"/agent"' in SERVER and "frontdoor.html" in SERVER, "server must route frontdoor and cockpit"
 assert 'self.send_header("Content-Type", "text/html; charset=utf-8")' in SERVER
 
