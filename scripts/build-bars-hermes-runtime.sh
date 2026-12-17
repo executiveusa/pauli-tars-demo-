@@ -92,19 +92,27 @@ for rel in "${optional[@]}"; do copy_skill "$rel" optional; done
   echo "missing BARS live skill registry" >&2
   exit 69
 }
+[[ -f "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md" && -f "$REPO_ROOT/.vibe/manifest.json" ]] || {
+  echo "missing pinned Vibe Engineering House skill/manifest" >&2
+  exit 71
+}
 [[ -f "$REPO_ROOT/.agents/skills/composio/SKILL.md" ]] || {
   echo "missing official Composio skill" >&2
   exit 70
 }
-mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/bars/skills"
+mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/skills/vibe-engineering" "$OUTPUT/.vibe" "$OUTPUT/bars/skills"
 cp -a "$REPO_ROOT/.agents/skills/bars-skill-router/." "$OUTPUT/skills/bars-skill-router/"
 cp -a "$REPO_ROOT/.agents/skills/composio/." "$OUTPUT/skills/composio/"
+cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"
+cp -a "$REPO_ROOT/.vibe/." "$OUTPUT/.vibe/"
 cp -a "$REPO_ROOT/bars/skills/live-registry.json" "$OUTPUT/bars/skills/live-registry.json"
 python -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
 python -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
+python -m json.tool "$OUTPUT/.vibe/manifest.json" >/dev/null
 
 echo "installed: skills/bars-skill-router"
 echo "installed: skills/composio"
+echo "installed: skills/vibe-engineering (pinned House)"
 echo "installed: bars/skills/live-registry.json"
 
 mkdir -p "$OUTPUT/bars"
@@ -113,6 +121,7 @@ cat > "$OUTPUT/bars/PROFILE.md" <<'PROFILE'
 
 BARS is the artist-product and media operator profile.
 
+- use pinned Vibe Engineering House for governance, BARS Loop Engineering for bounded implementation, Hermes for execution
 - use Hermes tools/skills rather than simulating actions
 - route work through `bars/skills/live-registry.json` and `skills/bars-skill-router`
 - prefer one canonical entry point per overlapping skill family
@@ -164,6 +173,7 @@ optional_skills=${#optional[@]}
 bars_router_skill=installed
 bars_live_registry=installed
 composio_skill=installed
+vibe_house_skill=installed
 status=BUILT_NOT_VERIFIED
 next=run upstream tests, start Hermes API server, then execute BARS integration smoke tests
 EOF
