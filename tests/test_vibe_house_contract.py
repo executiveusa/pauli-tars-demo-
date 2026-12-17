@@ -23,11 +23,11 @@ if not (overlay["vibe_house_source_commit"]==manifest["sourceCommit"]):
     raise AssertionError("Vibe House contract check 7 failed")
 if not ("Vibe Engineering — active House governor" in agents):
     raise AssertionError("Vibe House contract check 8 failed")
-if not ('cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"' in build):
+if not ('cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md" "$OUTPUT/skills/vibe-engineering/SKILL.md"' in build):
     raise AssertionError("Vibe House contract check 9 failed")
 if not ('cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"' in build):
     raise AssertionError("Vibe House contract check 10 failed")
-if not ('cp -a "$REPO_ROOT/.vibe/." ' not in build):
+if not (' .vibe/.' not in build):
     raise AssertionError("Vibe House contract check 11 failed")
 if not ("VIBE-HOUSE-ADAPTER.md" in agents):
     raise AssertionError("Vibe House contract check 12 failed")
@@ -39,6 +39,10 @@ if not ('hash-object --path ".agents/skills/vibe-engineering/SKILL.md"' in build
     raise AssertionError("Vibe House contract check 15 failed")
 if not ('m.get("sourceCommit") != o.get("vibe_house_source_commit")' in build):
     raise AssertionError("Vibe House contract check 16 failed")
+if ".vibe/." in build:
+    raise AssertionError("Broad Vibe directory copy is forbidden")
+if not ('EXPECTED_VIBE_MANIFEST_BLOB="912796062a554fa6cdda6ebb121e85ad1c1964ef"' in build):
+    raise AssertionError("Pinned manifest content hash missing")
 if not ("status=BUILT_NOT_VERIFIED" in build):
     raise AssertionError("Vibe House contract check 17 failed")
 print("PASS BARS pinned House skill, manifest, agent entrypoint, and Hermes overlay")
@@ -76,6 +80,8 @@ with tempfile.TemporaryDirectory(prefix="bars-vibe-house-") as tmp:
         raise RuntimeError("Hermes overlay build failed: " + proc.stderr[-1500:])
     if not ((output/"skills/vibe-engineering/SKILL.md").read_bytes() == (ROOT/".agents/skills/vibe-engineering/SKILL.md").read_bytes()):
         raise AssertionError("Vibe House contract check 18 failed")
+    if not (sorted(p.name for p in (output/"skills/vibe-engineering").iterdir()) == ["SKILL.md"]):
+        raise AssertionError("extra Vibe skill files must not be packaged")
     if not ((output/".vibe/manifest.json").read_bytes() == (ROOT/".vibe/manifest.json").read_bytes()):
         raise AssertionError("Vibe House contract check 19 failed")
     if not (sorted(p.name for p in (output/".vibe").iterdir()) == ["manifest.json"]):
