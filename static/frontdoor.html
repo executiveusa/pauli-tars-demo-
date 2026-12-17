@@ -283,15 +283,29 @@
     trailPlay.textContent = trailPlaying ? 'Pause' : 'Play';
     if (st.now) trailNow.textContent = (trailPlaying ? 'Playing: ' : 'Paused: ') + st.now;
   }
+  // All frontdoor network requests are time-bounded; a slow poll cannot stack
+  // up with the next 4-second tick. Cancelling is local to each request.
+  function boundedFetch(url, options = {}, timeoutMs = 3500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(url, { ...options, signal: controller.signal })
+      .finally(() => clearTimeout(timer));
+  }
+  let trailPollPending = false;
   function pollTrail() {
-    fetch('/api/trailmixx/state').then(r => r.ok ? r.json() : null).then(renderTrail).catch(() => {});
+    if (trailPollPending) return;
+    trailPollPending = true;
+    boundedFetch('/api/trailmixx/state')
+      .then(r => r.ok ? r.json() : null)
+      .then(renderTrail).catch(() => {})
+      .finally(() => { trailPollPending = false; });
   }
   function sendTrail(text) {
-    fetch('/api/trailmixx/command', {
+    boundedFetch('/api/trailmixx/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, source: 'bars-intro' })
-    }).then(r => r.ok ? r.json() : null).then(d => { if (d && d.state) renderTrail(d.state); }).catch(() => {});
+    }, 8000).then(r => r.ok ? r.json() : null).then(d => { if (d && d.state) renderTrail(d.state); }).catch(() => {});
   }
   trailPlay.addEventListener('click', () => sendTrail(trailPlaying ? 'pause' : 'play'));
   trailNext.addEventListener('click', () => sendTrail('next'));
