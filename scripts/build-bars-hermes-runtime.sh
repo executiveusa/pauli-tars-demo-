@@ -108,6 +108,7 @@ ACTUAL_VIBE_SKILL_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".agents/skills/
 PYTHON_BIN=${PYTHON_BIN:-python3}
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN=python
 command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "Python required for House contract" >&2; exit 73; }
+"$PYTHON_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || { echo "Python 3.8+ required for House contract" >&2; exit 73; }
 "$PYTHON_BIN" - "$REPO_ROOT/.vibe/manifest.json" "$REPO_ROOT/bars/hermes-overlay.json" <<'PY'
 import json, sys
 with open(sys.argv[1], encoding="utf-8") as f:
