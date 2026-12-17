@@ -33,17 +33,23 @@ required = [
     "source: 'bars-intro'",
 ]
 missing = [needle for needle in required if needle not in HTML]
-assert not missing, f"current watercolor frontdoor contract missing: {missing}"
+if missing:
+    raise SystemExit(f"current watercolor frontdoor contract missing: {missing}")
 
 # Allow only the explicit media controls on the public frontdoor.
 assert re.findall(r"boundedFetch\(['\"]([^'\"]+)['\"]", HTML) == [
     "/api/trailmixx/state",
     "/api/trailmixx/command",
-], "unexpected frontdoor fetch target; audit before exposing a new endpoint"
-assert len(re.findall(r"\bfetch\(", HTML)) == 1, "frontdoor must not add direct fetch() callsites outside boundedFetch"
-assert not re.search(r"\btars\b", HTML, re.I), "legacy TARS product copy in BARS frontdoor"
-assert '"/agent"' in SERVER and "frontdoor.html" in SERVER, "server must route frontdoor and cockpit"
-assert 'self.send_header("Content-Type", "text/html; charset=utf-8")' in SERVER
+],
+    raise SystemExit("unexpected frontdoor fetch target; audit before exposing a new endpoint")
+if len(re.findall(r"\bfetch\(", HTML)) != 1:
+    raise SystemExit("frontdoor must not add direct fetch() callsites outside boundedFetch")
+if re.search(r"\btars\b", HTML, re.I):
+    raise SystemExit("legacy TARS product copy in BARS frontdoor")
+if '"/agent"' not in SERVER or "frontdoor.html" not in SERVER:
+    raise SystemExit("server must route frontdoor and cockpit")
+if 'self.send_header("Content-Type", "text/html; charset=utf-8")' not in SERVER:
+    raise SystemExit("server must serve HTML with correct Content-Type")
 
 # The cockpit is intentionally shipped from both static and root paths.
 a = hashlib.sha256((ROOT / "index.html").read_bytes()).hexdigest()
