@@ -96,6 +96,23 @@ for rel in "${optional[@]}"; do copy_skill "$rel" optional; done
   echo "missing pinned Vibe Engineering House skill/manifest" >&2
   exit 71
 }
+# Pin both the source commit and exact skill body; never package local drift as House law.
+EXPECTED_VIBE_SKILL_BLOB="965b4ae6cacae7f270f313ed29cb00f69062c12d"
+ACTUAL_VIBE_SKILL_BLOB=$(git hash-object "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md")
+[[ "$ACTUAL_VIBE_SKILL_BLOB" == "$EXPECTED_VIBE_SKILL_BLOB" ]] || {
+  echo "Vibe House skill body diverged from pinned source" >&2
+  exit 72
+}
+python3 - "$REPO_ROOT/.vibe/manifest.json" "$REPO_ROOT/bars/hermes-overlay.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    m = json.load(f)
+with open(sys.argv[2], encoding="utf-8") as f:
+    o = json.load(f)
+assert m.get("sourceCommit") == "ea50f6b889fb67a8068a1289ad5af6de1a9b30b4"
+assert m.get("sourceCommit") == o.get("vibe_house_source_commit")
+assert m.get("version") == "3.0.1"
+PY
 [[ -f "$REPO_ROOT/.agents/skills/composio/SKILL.md" ]] || {
   echo "missing official Composio skill" >&2
   exit 70
