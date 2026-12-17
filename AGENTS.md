@@ -2,7 +2,7 @@
 
 ## Vibe Engineering — active House governor
 
-For any product, coding, UX, media-production, deployment, or release request, load the pinned `.agents/skills/vibe-engineering/SKILL.md` and `.vibe/manifest.json` first. Use V.I.B.E. (Verify It Before Everything) for INTENT → SPEC → PLAN → BUILD → PROOF → COUNCIL → JUDGE → SHIP → OPERATE. Keep the existing BARS Loop Engineering skill as the bounded implementation/evidence procedure, not a rival governor. Hermes remains execution engine; owner approvals and independent review stay mandatory. Never fetch upstream `main` mid-task or claim that a skill declaration proves a Hermes deployment.
+For any product, coding, UX, media-production, deployment, or release request, load the pinned `.agents/skills/vibe-engineering/SKILL.md` and `.vibe/manifest.json` first. Use V.I.B.E. (Verify It Before Everything) for INTENT → SPEC → PLAN → BUILD → PROOF → COUNCIL → JUDGE → SHIP → OPERATE. Keep the existing BARS Loop Engineering skill as the bounded implementation/evidence procedure, not a rival governor. Hermes remains execution engine; owner approvals and independent review stay mandatory. Never fetch upstream `main` mid-task or claim that a skill declaration proves a Hermes deployment. Use `docs/VIBE-HOUSE-ADAPTER.md` for BARS's fail-closed local security-audit route; until dual audit evidence is recorded, return HOLD for release decisions.
 
 
 ## Role
