@@ -283,15 +283,45 @@
     trailPlay.textContent = trailPlaying ? 'Pause' : 'Play';
     if (st.now) trailNow.textContent = (trailPlaying ? 'Playing: ' : 'Paused: ') + st.now;
   }
-  function pollTrail() {
-    fetch('/api/trailmixx/state').then(r => r.ok ? r.json() : null).then(renderTrail).catch(() => {});
+  // All frontdoor network requests are time-bounded; a slow poll cannot stack
+  // up with the next 4-second tick. Cancelling is local to each request.
+  function boundedFetch(url, options = {}, timeoutMs = 3500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(url, { ...options, signal: controller.signal })
+      .finally(() => clearTimeout(timer));
   }
+  let trailPollPending = false;
+  function pollTrail() {
+    if (trailPollPending) return;
+    trailPollPending = true;
+    boundedFetch('/api/trailmixx/state')
+      .then(r => r.ok ? r.json() : null)
+      .then(renderTrail).catch(() => {})
+      .finally(() => { trailPollPending = false; });
+  }
+  // A command is not safe to repeat after an uncertain network outcome.
+  // Never abort or auto-retry a side-effecting POST; disable duplicates
+  // while it is in flight and show a visible error if confirmation fails.
+  let trailCommandPending = false;
   function sendTrail(text) {
+    if (trailCommandPending) return;
+    trailCommandPending = true;
+    trailPlay.disabled = true;
+    trailNext.disabled = true;
     fetch('/api/trailmixx/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, source: 'bars-intro' })
-    }).then(r => r.ok ? r.json() : null).then(d => { if (d && d.state) renderTrail(d.state); }).catch(() => {});
+    })
+      .then(r => { if (!r.ok) throw new Error('Trail command failed'); return r.json(); })
+      .then(d => { if (d && d.state) renderTrail(d.state); })
+      .catch(() => { trailNow.textContent = 'Command not confirmed — check player state'; })
+      .finally(() => {
+        trailCommandPending = false;
+        trailPlay.disabled = false;
+        trailNext.disabled = false;
+      });
   }
   trailPlay.addEventListener('click', () => sendTrail(trailPlaying ? 'pause' : 'play'));
   trailNext.addEventListener('click', () => sendTrail('next'));

@@ -92,19 +92,59 @@ for rel in "${optional[@]}"; do copy_skill "$rel" optional; done
   echo "missing BARS live skill registry" >&2
   exit 69
 }
+[[ -f "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md" && -f "$REPO_ROOT/.vibe/manifest.json" ]] || {
+  echo "missing pinned Vibe Engineering House skill/manifest" >&2
+  exit 71
+}
+# Pin both the source commit and exact skill body; never package local drift as House law.
+EXPECTED_VIBE_SKILL_BLOB="965b4ae6cacae7f270f313ed29cb00f69062c12d"
+command -v git >/dev/null 2>&1 || { echo "git required for pinned Vibe House verification" >&2; exit 74; }
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "Git metadata required for attribute-aware House hash verification" >&2; exit 75; }
+ACTUAL_VIBE_SKILL_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".agents/skills/vibe-engineering/SKILL.md" "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md")
+[[ "$ACTUAL_VIBE_SKILL_BLOB" == "$EXPECTED_VIBE_SKILL_BLOB" ]] || {
+  echo "Vibe House skill body diverged from pinned source" >&2
+  exit 72
+}
+EXPECTED_VIBE_MANIFEST_BLOB="912796062a554fa6cdda6ebb121e85ad1c1964ef"
+ACTUAL_VIBE_MANIFEST_BLOB=$(git -C "$REPO_ROOT" hash-object --path ".vibe/manifest.json" "$REPO_ROOT/.vibe/manifest.json")
+[[ "$ACTUAL_VIBE_MANIFEST_BLOB" == "$EXPECTED_VIBE_MANIFEST_BLOB" ]] || {
+  echo "Vibe House manifest body diverged from pinned BARS contract" >&2
+  exit 76
+}
+PYTHON_BIN=${PYTHON_BIN:-python3}
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN=python
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "Python required for House contract" >&2; exit 73; }
+"$PYTHON_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || { echo "Python 3.8+ required for House contract" >&2; exit 73; }
+"$PYTHON_BIN" - "$REPO_ROOT/.vibe/manifest.json" "$REPO_ROOT/bars/hermes-overlay.json" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    m = json.load(f)
+with open(sys.argv[2], encoding="utf-8") as f:
+    o = json.load(f)
+if m.get("sourceCommit") != "ea50f6b889fb67a8068a1289ad5af6de1a9b30b4":
+    raise SystemExit("manifest sourceCommit diverged from pinned House source")
+if m.get("sourceCommit") != o.get("vibe_house_source_commit"):
+    raise SystemExit("Hermes overlay House source disagrees with manifest")
+if m.get("version") != "3.0.1":
+    raise SystemExit("manifest version is not the pinned House version")
+PY
 [[ -f "$REPO_ROOT/.agents/skills/composio/SKILL.md" ]] || {
   echo "missing official Composio skill" >&2
   exit 70
 }
-mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/bars/skills"
+mkdir -p "$OUTPUT/skills/bars-skill-router" "$OUTPUT/skills/composio" "$OUTPUT/skills/vibe-engineering" "$OUTPUT/.vibe" "$OUTPUT/bars/skills"
 cp -a "$REPO_ROOT/.agents/skills/bars-skill-router/." "$OUTPUT/skills/bars-skill-router/"
 cp -a "$REPO_ROOT/.agents/skills/composio/." "$OUTPUT/skills/composio/"
+cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/SKILL.md" "$OUTPUT/skills/vibe-engineering/SKILL.md"
+cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"
 cp -a "$REPO_ROOT/bars/skills/live-registry.json" "$OUTPUT/bars/skills/live-registry.json"
-python -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
-python -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/bars/skills/live-registry.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/skills/composio/SOURCE.json" >/dev/null
+"$PYTHON_BIN" -m json.tool "$OUTPUT/.vibe/manifest.json" >/dev/null
 
 echo "installed: skills/bars-skill-router"
 echo "installed: skills/composio"
+echo "installed: skills/vibe-engineering (pinned House)"
 echo "installed: bars/skills/live-registry.json"
 
 mkdir -p "$OUTPUT/bars"
@@ -113,6 +153,7 @@ cat > "$OUTPUT/bars/PROFILE.md" <<'PROFILE'
 
 BARS is the artist-product and media operator profile.
 
+- use pinned Vibe Engineering House for governance, BARS Loop Engineering for bounded implementation, Hermes for execution
 - use Hermes tools/skills rather than simulating actions
 - route work through `bars/skills/live-registry.json` and `skills/bars-skill-router`
 - prefer one canonical entry point per overlapping skill family
@@ -164,6 +205,7 @@ optional_skills=${#optional[@]}
 bars_router_skill=installed
 bars_live_registry=installed
 composio_skill=installed
+vibe_house_skill=installed
 status=BUILT_NOT_VERIFIED
 next=run upstream tests, start Hermes API server, then execute BARS integration smoke tests
 EOF
