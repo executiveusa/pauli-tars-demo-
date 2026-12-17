@@ -16,6 +16,9 @@ assert overlay["local_vibe_house_skill"]==".agents/skills/vibe-engineering"
 assert overlay["vibe_house_source_commit"]==manifest["sourceCommit"]
 assert "Vibe Engineering — active House governor" in agents
 assert 'cp -a "$REPO_ROOT/.agents/skills/vibe-engineering/." "$OUTPUT/skills/vibe-engineering/"' in build
-assert 'cp -a "$REPO_ROOT/.vibe/." "$OUTPUT/.vibe/"' in build
+assert 'cp -a "$REPO_ROOT/.vibe/manifest.json" "$OUTPUT/.vibe/manifest.json"' in build
+assert 'cp -a "$REPO_ROOT/.vibe/." ' not in build
+assert "VIBE-HOUSE-ADAPTER.md" in agents
+assert "two security audits" in (ROOT/"docs/VIBE-HOUSE-ADAPTER.md").read_text()
 assert "status=BUILT_NOT_VERIFIED" in build
 print("PASS BARS pinned House skill, manifest, agent entrypoint, and Hermes overlay")
