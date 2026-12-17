@@ -2840,11 +2840,9 @@ class Handler(BaseHTTPRequestHandler):
                         "sessions": memv2.sessions()})
             return
         if path in ("/", "/frontdoor", "/frontdoor.html", "/frontdoor/", "/agent", "/agent/", "/index.html", "/ops"):
-            # the visual BARS cockpit is the primary interface at / and /agent/;
-            # the newer front-door experience stays available at /frontdoor/.
-            # /ops is the unadvertised owner entry: same console, but the auth
-            # shim treats it as operator intent (demo mode off, login allowed).
-            page = "frontdoor.html" if path in ("/frontdoor", "/frontdoor.html", "/frontdoor/") else "index.html"
+            # / and /frontdoor serve the full-page animated watercolor BARS intro;
+            # clicking "Enter BARS" opens the untouched 3D BARS + fleet cockpit at /agent (and /index.html, /ops).
+            page = "frontdoor.html" if path in ("/", "/frontdoor", "/frontdoor.html", "/frontdoor/") else "index.html"
             try:
                 with open(os.path.join(STATIC, page), "rb") as f:
                     body = f.read()
