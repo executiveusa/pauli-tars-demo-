@@ -62,6 +62,10 @@ Use these single entry points instead of sibling roulette:
 
 The registry distinguishes routing contracts from resolved physical skill bodies. A `manifest-contract` entry means BARS has the owner-approved trigger/routing contract but MUST NOT claim that a separate external skill package is physically installed unless its source path has been resolved and copied into the Hermes runtime.
 
+## Spatial audio and immersive production
+
+For cinematic sound, VR video or game/interactive sound, select `spatial-audio` from the UGC/video lane, including when a 3D scene is the target. Keep one source scene with separate cleared mono stems, timing and world-position keyframes. Resolve the canonical skill at `executiveusa/vibe-engineering:skills/video/spatial-audio/SKILL.md` from an explicitly reviewed pinned revision. The existing House pin is unchanged by this routing contract; do not silently fetch main or auto-install tools. Until the new skill body is reviewed and locally resolved, report it as a manifest contract, not a live runtime capability. Use the supplied private proof kit only in a bounded sandbox; never claim a tagged VR experience or game integration from audio file exports alone. No provider spend, upload or existing creative-cut change. BARS owns sound assets; the game/VR project owns listener tracking, geometry and integration. Use current ICM/Beads, review and existing release gates.
+
 ## Release behavior
 
 For any consequential external action, deployment, publishing, spending, deletion, or account mutation, preserve existing BARS approval boundaries. Do not bypass Loop Engineering or the BARS production proof gate.
