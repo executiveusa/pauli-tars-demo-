@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "source": "executiveusa/vibe-engineering",
+  "sourceCommit": "ea50f6b889fb67a8068a1289ad5af6de1a9b30b4",
+  "version": "3.0.1",
+  "skillPath": ".agents/skills/vibe-engineering/SKILL.md",
+  "installMode": "reviewed-pinned-house-adapter",
+  "status": "governance-contract-only",
+  "note": "BARS retains its own Hermes and Loop Engineering execution; no upstream auto-updates."
+}

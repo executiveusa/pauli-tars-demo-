@@ -86,5 +86,8 @@
       "note": "Use this boundary for Phyla or any later image/video provider after its current API is verified."
     }
   ],
-  "local_composio_skill": ".agents/skills/composio"
+  "local_composio_skill": ".agents/skills/composio",
+  "local_vibe_house_skill": ".agents/skills/vibe-engineering",
+  "vibe_house_manifest": ".vibe/manifest.json",
+  "vibe_house_source_commit": "ea50f6b889fb67a8068a1289ad5af6de1a9b30b4"
 }
