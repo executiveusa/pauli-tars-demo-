@@ -67,6 +67,10 @@ BARS may coordinate:
 - critic pass for continuity, rights/provenance, mobile/social formats and visual quality
 - final deliverables plus source manifest
 
+### Immersive sound and interactive production
+
+BARS can prepare the spatial scene, separately cleared object stems, binaural film mix, discrete 5.1 and first-order AmbiX master through the on-demand `spatial-audio` contract. Its installation and runtime playback require proof. A game/VR project binds those assets to the existing engine listener; a flat video and a four-channel WAV do not constitute a working VR game. Preserve the existing creative cut and all release gates.
+
 ### OpenSuno adapter
 
 OpenSuno is treated as a separately deployed provider adapter, not bundled credentials. BARS calls it through MCP/HTTP when configured and records the source and generated asset IDs in the mission evidence.

@@ -15,7 +15,7 @@
   "lanes": {
     "factory_judge": ["make-a-plan","spec-drafting","spike","test-driven-development","systematic-debugging","simplify-code","security-sweep","pre-commit-verification","adversarial-review-pass","deploy-checklist","source-triangulation"],
     "creative": ["creative-ideation","voice-match","pare-humanize","frontend-design","html-ppt","canvas-design"],
-    "ugc_video": ["short-form-script","ugc-brief","video-shortform","youtube-clipper"],
+    "ugc_video": ["short-form-script","ugc-brief","video-shortform","youtube-clipper","spatial-audio"],
     "three_d": ["threejs"],
     "voice": ["speech"],
     "agency": ["client-presence-audit","landing-copy","pitch-deck","lead-scouting","support-replies"],
@@ -45,6 +45,8 @@
     "ugc-brief": {"lane":"ugc_video","reach_for":"Create a shoot-ready brief with hooks, shot list and caption.","body_status":"manifest-contract"},
     "video-shortform": {"lane":"ugc_video","reach_for":"Guide short-form video assembly and editing.","body_status":"manifest-contract"},
     "youtube-clipper": {"lane":"ugc_video","reach_for":"Extract reusable clips from long-form video.","body_status":"manifest-contract"},
+
+    "spatial-audio": {"lane":"ugc_video","reach_for":"Design or export spatial sound for films, VR, and interactive games with separate object stems and target playback tests.","body_status":"manifest-contract","source":"executiveusa/vibe-engineering:skills/video/spatial-audio/SKILL.md","activation":"on-demand; reviewed source pin required"},
 
     "threejs": {"lane":"three_d","reach_for":"Build interactive 3D experiences in the browser.","body_status":"manifest-contract"},
     "speech": {"lane":"voice","reach_for":"Generate text-to-speech through the selected speech provider.","body_status":"manifest-contract"},
