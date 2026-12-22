@@ -74,6 +74,36 @@ class VoiceLanes(unittest.TestCase):
             self.assertEqual(bars._openai_tts("hi"),b"mp3")
             self.assertEqual(post.call_args.args[1]["model"], "gpt-4o-mini-tts")
 
+    def test_served_cockpit_and_static_copies_share_voice_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        sources = [(root / path).read_text(encoding="utf-8") for path in
+                   ("agent/index.html", "index.html", "static/index.html")]
+        self.assertEqual(sources[1], sources[2])
+        def voice_block(html):
+            start = html.index("let voiceLaneState=")
+            end = html.index('$("#setClose").onclick', start)
+            return html[start:end]
+        for html in sources:
+            self.assertEqual(voice_block(html), voice_block(sources[0]))
+            self.assertRegex(html, r'id="voiceLaneBtn"[^>]* hidden>')
+            self.assertRegex(html, r'id="voiceLaneNote"[^>]* hidden>')
+            self.assertRegex(html, r'id="voiceLaneSettings"[^>]* hidden>')
+            self.assertIn('JSON.stringify({provider:"openai"})', html)
+            self.assertIn('s.provider!=="openai"||s.transport!=="webrtc"', html)
+        with patch.object(bars, "OPERATOR_TOKEN", "test-owner-token"):
+            httpd = bars.ThreadingHTTPServer(("127.0.0.1", 0), bars.Handler)
+            thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+            thread.start()
+            try:
+                for route in ("/agent", "/ops", "/index.html"):
+                    url = f"http://127.0.0.1:{httpd.server_address[1]}{route}"
+                    with urlopen(url, timeout=5) as response:
+                        served = response.read().decode()
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(voice_block(served), voice_block(sources[0]))
+            finally:
+                httpd.shutdown(); httpd.server_close(); thread.join()
+
     def test_authenticated_api_and_bound_provider_gate(self):
         with patch.object(bars, "OPERATOR_TOKEN", "test-owner-token"):
             httpd = bars.ThreadingHTTPServer(("127.0.0.1",0), bars.Handler)
@@ -97,6 +127,7 @@ class VoiceLanes(unittest.TestCase):
                 code, gate = call("/tts",{"text":"hello"},True)
                 self.assertEqual(code,409); self.assertEqual(gate["need_confirmation"]["bind_payload"],{"text":"hello","lane":"grok"})
                 with patch.object(bars,"mint_grok_realtime") as mint:
+                    self.assertEqual(call("/api/realtime_session",["grok"],True)[0],400)
                     code, gate = call("/api/realtime_session",{"provider":"grok"},True)
                     self.assertEqual(code,409); self.assertEqual(gate["need_confirmation"]["bind_payload"], {"provider":"grok"})
                     mint.assert_not_called()

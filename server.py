@@ -2435,7 +2435,7 @@ def voice_lane_status():
     labels = {"auto": "AUTO", "voicestudio": "VOICESTUDIO", "grok": "GROK", "openai": "OPENAI",
               "rime": "RIME", "elevenlabs": "ELEVENLABS"}
     notes = {"auto": "Rime → ElevenLabs → Groq → browser.",
-             "voicestudio": "Local speech only when configured; model health not checked.",
+             "voicestudio": "Local speech first; legacy fallback may use cloud providers. Model health not checked.",
              "grok": "Grok speech; Mercury uses the gated WebSocket token API.",
              "openai": "AI-generated speech; legacy model retires Jan 6, 2027.",
              "rime": "Rime speech first; provider availability not checked.",
@@ -3722,6 +3722,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "invalid voice lane"}, 400)
 
         elif path == "/api/realtime_session":
+            if not isinstance(data, dict):
+                self._json({"error": "invalid realtime request"}, 400); return
             provider = data.get("provider") or os.environ.get("BARS_REALTIME_PROVIDER", "openai")
             if provider not in ("openai", "grok"):
                 self._json({"error": "invalid realtime provider"}, 400); return

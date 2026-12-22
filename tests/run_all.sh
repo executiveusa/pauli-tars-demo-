@@ -9,6 +9,7 @@ for t in test_bars test_security test_paid test_adversarial test_fourth test_fif
   python3 "tests/$t.py"
 done
 python3 tests/test_prompts.py
+node tests/test_voice_hud.mjs
 python3 scripts/check_skills_sync.py
 python3 scripts/check_bars_identity.py
 python3 scripts/verify_frontdoor.py

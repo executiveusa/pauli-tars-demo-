@@ -429,6 +429,8 @@
   <div class="dial"><div class="row"><span class="hudlabel">AUTHENTICITY</span><span class="val" id="honestyVal">90%</span></div>
     <input type="range" id="honesty" min="0" max="100" value="90"></div>
   <button id="toolsBtn" class="hudbtn" title="connect real tools — Gmail, Notion, Slack…">⚒ TOOLS</button>
+  <button id="voiceLaneBtn" class="hudbtn ownerOnly" title="Open voice engine settings" aria-label="Voice engine" hidden>● AUTO ▸</button>
+  <span id="voiceLaneNote" class="ownerOnly" role="status" style="font-size:10px;max-width:180px;" hidden>Checking voice…</span>
   <button id="setBtn" class="hudbtn" title="voice, model, permissions">⚙ SETTINGS</button>
   <button id="tourBtn" class="hudbtn" title='or just ask "what can you do?"'>TOUR</button>
   <button id="liveBtn" class="hudbtn" style="display:none">📡 LIVE</button>
@@ -495,6 +497,9 @@
 <div id="setOverlay">
   <div id="setPanel">
     <div class="set-head"><span>⚙ SETTINGS</span><button id="setClose">CLOSE</button></div>
+    <div id="voiceLaneSettings" class="set-sect ownerOnly" hidden><div class="set-lbl">VOICE ENGINE</div>
+      <div id="voiceLaneGroup" role="group" aria-label="Voice engine" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div class="set-hint">READY means configured, not a successful live provider test. Selecting does not generate audio. Voice is AI-generated.</div></div>
     <div class="set-sect"><div class="set-lbl">BARS'S VOICE</div>
       <div class="set-hint">Pick a voice — it speaks a test line when you choose it. This hosted build speaks through your browser's speech engine; the full ElevenLabs wardrobe speaks in the desktop app.</div>
       <div id="setVoices" class="set-grid"></div></div>
@@ -1312,7 +1317,52 @@ async function pickSpeed(v){
   const nm={fast:"Fastest",balanced:"Balanced",smart:"Smartest"}[v];
   barsLine("Takeover speed: "+nm+".",true);say("Takeover speed set to "+nm+".");
 }
-$("#setBtn").onclick=()=>$("#setOverlay").classList.add("open");
+let voiceLaneState=null,voiceLaneBusy=false,voiceLaneEpoch=0;
+function paintVoiceLanes(state){
+  if(!state||!Array.isArray(state.lanes)||typeof state.note!=="string"||typeof state.label!=="string")return false;
+  voiceLaneState=state;
+  const pill=$("#voiceLaneBtn"),note=$("#voiceLaneNote"),group=$("#voiceLaneGroup");
+  pill.hidden=note.hidden=$("#voiceLaneSettings").hidden=false;
+  pill.textContent="● "+state.label+" ▸";
+  pill.style.color=state.ready?"#60d394":"#f59e0b";
+  note.textContent=(state.ready?"READY · ":state.note.startsWith("PAID MODE OFF")?"":"SET KEY · ")+state.note;
+  group.replaceChildren();
+  state.lanes.forEach(lane=>{
+    const b=document.createElement("button");
+    b.type="button";b.className="hudbtn";b.textContent=lane.label;
+    b.setAttribute("aria-pressed",String(lane.lane===state.lane));
+    b.style.borderColor=lane.lane===state.lane?"#60d394":"";
+    b.onclick=async()=>{
+      if(voiceLaneBusy)return;
+      voiceLaneBusy=true;voiceLaneEpoch++;
+      Array.from(group.querySelectorAll("button")).forEach(el=>el.disabled=true);
+      try{
+        const res=await fetch("/api/voice_lane",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lane:lane.lane})});
+        if(!res.ok||!paintVoiceLanes(await res.json()))throw Error("Could not confirm voice engine.");
+      }catch(e){pill.style.color="#f59e0b";note.textContent="Voice setting not confirmed. Reopen settings to refresh.";}
+      finally{voiceLaneBusy=false;Array.from(group.querySelectorAll("button")).forEach(el=>el.disabled=false);}
+    };
+    group.appendChild(b);
+  });
+  return true;
+}
+function hideVoiceLanes(){
+  voiceLaneState=null;
+  $("#voiceLaneBtn").hidden=$("#voiceLaneNote").hidden=$("#voiceLaneSettings").hidden=true;
+}
+async function loadVoiceLanes(){
+  if(window.__barsDemoMode){hideVoiceLanes();return;}
+  if(voiceLaneBusy)return;
+  const epoch=voiceLaneEpoch;
+  try{
+    const r=await fetch("/api/voice_lane");
+    const state=r.ok?await r.json():null;
+    if(epoch===voiceLaneEpoch&&!voiceLaneBusy&&!paintVoiceLanes(state))hideVoiceLanes();
+  }catch(e){if(epoch===voiceLaneEpoch&&!voiceLaneBusy)hideVoiceLanes();}
+}
+function openVoiceSettings(){$("#setOverlay").classList.add("open");loadVoiceLanes();}
+$("#voiceLaneBtn").onclick=openVoiceSettings;
+$("#setBtn").onclick=openVoiceSettings;
 $("#setClose").onclick=()=>$("#setOverlay").classList.remove("open");
 
 /* ---------------- TAKEOVER: BARS drives the real Mac ---------------- */
@@ -2507,10 +2557,11 @@ function handleRealtimeEvent(ev,dc){
 }
 async function startRealtime(){
   if(rtcLive){stopRealtime();return;}
+  if(voiceLaneState&&voiceLaneState.lane==="grok"){tx("BARS","Grok realtime is available to Mercury via the gated WebSocket token API. This browser live-call control currently supports OpenAI WebRTC only. Switch to OpenAI to call.");return;}
   $("#liveBtn").textContent="📡 CONNECTING…";
   try{
-    const s=await fetch("/api/realtime_session",{method:"POST"}).then(r=>r.json());
-    if(!s.value){tx("BARS","Live voice unavailable: "+(s.error||"no token"));
+    const s=await fetch("/api/realtime_session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:"openai"})}).then(r=>r.json());
+    if(!s.value||s.provider!=="openai"||s.transport!=="webrtc"){tx("BARS","Live voice unavailable: "+(s.error||"OpenAI WebRTC token not confirmed"));
       $("#liveBtn").textContent="📡 LIVE";return;}
     if(handsFree){handsFree=false;hfStop();hfsStop();closeChannel();
       $("#hfBtn").textContent="HANDS-FREE OFF";$("#hfBtn").classList.remove("armed");
@@ -2601,6 +2652,7 @@ function stopRealtime(){
     demoMode=(s.mode==="public"&&s.demo!==false)&&!window.__barsOwnerEntry;
     if(demoMode)document.body.classList.add("demo");
     window.__barsDemoMode=demoMode;
+    if(!demoMode)loadVoiceLanes();
     if(s.pending)showPending("(queued before reload — open the transcript for details)");
     if(s.realtime){                       // GPT Realtime — true live WebRTC voice
       $("#liveBtn").style.display="";
