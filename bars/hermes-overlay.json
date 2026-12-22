@@ -84,6 +84,19 @@
       "id": "visual-provider",
       "kind": "provider-adapter",
       "note": "Use this boundary for Phyla or any later image/video provider after its current API is verified."
+    },
+    {
+      "id": "voicestudio",
+      "kind": "mcp",
+      "url": "http://127.0.0.1:3900/mcp",
+      "repository": "debpalash/VoiceStudio",
+      "skill_source": ".agents/skills/voicestudio/SKILL.md",
+      "status": "opt-in-contract-only-not-installed",
+      "rules": [
+        "loopback only",
+        "discover installed models and voices",
+        "no paid or remote calls without approval"
+      ]
     }
   ],
   "local_composio_skill": ".agents/skills/composio",
