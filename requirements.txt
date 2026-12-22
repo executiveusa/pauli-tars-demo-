@@ -19,3 +19,6 @@ PyQt6>=6.11.0
 # Install separately: https://claude.com/claude-code
 # Windows: npm install -g @anthropic-ai/claude-code
 # macOS:   brew install claude-code  (or npm)
+
+# Optional OpenAI speech SDK (stdlib HTTP fallback if not installed):
+# openai>=1.68.0 (install separately: pip install -r requirements-voice.txt)

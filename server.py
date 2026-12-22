@@ -2336,42 +2336,181 @@ def _rime_tts(text, speaker=None):
         return r.read()
 
 
-def tts_bytes(text, speaker=None):
-    """-> (audio_bytes, content_type) or (None, None): Rime (the decided BARS
-    voice) first, then ElevenLabs, then the free Groq speech lane.
-    (None, None) tells the caller to use browser speech."""
-    if CONFIG["el_key"] and not CONFIG.get("el_voice"):
-        CONFIG["el_voice"] = "CwhRBWXzGAHq8TQ4Fs17"
+VOICE_LANES = ("auto", "voicestudio", "grok", "openai", "rime", "elevenlabs")
+GROK_VOICES = {"rex", "ara", "sal", "eve", "leo"}
+VOICE_LOCK = threading.RLock()
+VOICE_LANE = os.environ.get("BARS_VOICE_LANE", "auto")
+if VOICE_LANE not in VOICE_LANES:
+    VOICE_LANE = "auto"
+if VOICE_LANE == "grok":
+    os.environ["BARS_REALTIME_PROVIDER"] = "grok"
+elif VOICE_LANE == "openai":
+    os.environ["BARS_REALTIME_PROVIDER"] = "openai"
+
+def _grok_voice():
+    voice = os.environ.get("GROK_VOICE", "rex").lower()
+    return voice if voice in GROK_VOICES else "rex"
+
+def _voicestudio_endpoint():
+    from urllib.parse import urlsplit
+    value = os.environ.get("VOICESTUDIO_URL", "").strip()
+    if not value:
+        return None
+    try:
+        u = urlsplit(value)
+        if (u.scheme != "http" or u.hostname not in ("127.0.0.1", "::1", "localhost")
+                or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment
+                or u.port != 3900):
+            return None
+        # Pin localhost explicitly; no DNS or redirects for the local adapter.
+        host = "[::1]" if u.hostname == "::1" else "127.0.0.1"
+        return f"http://{host}:{u.port}/v1/audio/speech"
+    except ValueError:
+        return None
+
+class _NoVoiceRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def _voice_post(url, payload, key="", limit=8*1024*1024, audio=False):
+    hdr = {"Content-Type": "application/json", "Accept": "audio/*" if audio else "application/json"}
+    if key:
+        hdr["Authorization"] = "Bearer " + key
+    request = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=hdr, method="POST")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoVoiceRedirect())
+    with opener.open(request, timeout=30) as response:
+        data = response.read(limit + 1)
+        if not data or len(data) > limit:
+            raise RuntimeError("voice response missing or too large")
+        if audio and not response.headers.get("Content-Type", "").lower().startswith(("audio/", "application/octet-stream")):
+            raise RuntimeError("voice response is not audio")
+        return data
+
+def _voicestudio_tts(text):
+    url = _voicestudio_endpoint()
+    if not url:
+        return None
+    return _voice_post(url, {"model": os.environ.get("VOICESTUDIO_MODEL", "tts-1"),
+                            "voice": os.environ.get("VOICESTUDIO_VOICE", "alloy"),
+                            "input": speakable(text)[:900], "response_format": "wav"},
+                       audio=True)
+
+def _grok_tts(text):
+    key = os.environ.get("XAI_API_KEY")
+    if not key or not PAID_MODE:
+        return None
+    return _voice_post("https://api.x.ai/v1/tts", {"text": speakable(text)[:900],
+                       "voice_id": _grok_voice(), "language": "en"}, key, audio=True)
+
+def _openai_tts(text):
+    key = CONFIG.get("openai_key")
+    if not key or not PAID_MODE:
+        return None
+    payload = {"model": "gpt-4o-mini-tts", "voice": os.environ.get("OPENAI_TTS_VOICE", "cedar"),
+               "input": speakable(text)[:900], "response_format": "mp3"}
+    try:
+        from openai import OpenAI
+        import httpx
+    except ImportError:
+        return _voice_post("https://api.openai.com/v1/audio/speech", payload, key, audio=True)
+    # No retry or alternate transport after a paid request may have happened.
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=30) as http:
+        with OpenAI(api_key=key, base_url="https://api.openai.com/v1", timeout=30,
+                    max_retries=0, http_client=http) as client:
+            with client.audio.speech.with_streaming_response.create(**payload) as response:
+                buf = bytearray()
+                for chunk in response.iter_bytes():
+                    buf.extend(chunk)
+                    if len(buf) > 8*1024*1024:
+                        raise RuntimeError("voice response too large")
+                return bytes(buf) or None
+
+def voice_lane_status():
+    with VOICE_LOCK:
+        lane = VOICE_LANE
+    ready = {"auto": True, "voicestudio": bool(_voicestudio_endpoint()),
+             "grok": bool(os.environ.get("XAI_API_KEY")) and PAID_MODE, "openai": bool(CONFIG.get("openai_key")) and PAID_MODE,
+             "rime": bool(os.environ.get("RIME_API_KEY") or os.environ.get("RIME_API_TOKEN")),
+             "elevenlabs": bool(CONFIG.get("el_key"))}
+    labels = {"auto": "AUTO", "voicestudio": "VOICESTUDIO", "grok": "GROK", "openai": "OPENAI",
+              "rime": "RIME", "elevenlabs": "ELEVENLABS"}
+    notes = {"auto": "Rime → ElevenLabs → Groq → browser.",
+             "voicestudio": "Local speech only when configured; model health not checked.",
+             "grok": "Grok speech; Mercury uses the gated WebSocket token API.",
+             "openai": "AI-generated speech; legacy model retires Jan 6, 2027.",
+             "rime": "Rime speech first; provider availability not checked.",
+             "elevenlabs": "ElevenLabs speech first; provider availability not checked."}
+    if not PAID_MODE:
+        for item, configured in (("grok", bool(os.environ.get("XAI_API_KEY"))), ("openai", bool(CONFIG.get("openai_key")))):
+            if configured:
+                notes[item] = "PAID MODE OFF · approval required; " + notes[item]
+    lanes = [{"lane": item, "label": labels[item], "note": notes[item],
+              "ready": ready[item]} for item in VOICE_LANES]
+    return next(dict(item, lanes=lanes) for item in lanes if item["lane"] == lane)
+
+def set_voice_lane(lane):
+    if not isinstance(lane, str) or lane not in VOICE_LANES:
+        raise ValueError("invalid voice lane")
+    global VOICE_LANE
+    with VOICE_LOCK:
+        VOICE_LANE = lane
+        os.environ["BARS_REALTIME_PROVIDER"] = "grok" if lane == "grok" else "openai"
+        return voice_lane_status()
+
+def mint_grok_realtime():
+    key = os.environ.get("XAI_API_KEY")
+    if not key or not PAID_MODE:
+        raise RuntimeError("Grok key or paid mode unavailable")
+    # Short-lived ephemeral client credential; attach no API key to browser.
+    payload = {"expires_after": {"seconds": 60}}
+    result = json.loads(_voice_post("https://api.x.ai/v1/realtime/client_secrets", payload, key, limit=32768))
+    value = result.get("value") or (result.get("client_secret") or {}).get("value")
+    if not isinstance(value, str) or not value or len(value) > 8192 or value == key:
+        raise RuntimeError("Grok returned no valid ephemeral token")
+    expires_at = result.get("expires_at")
+    if type(expires_at) not in (int, float):
+        expires_at = None  # provider did not return an expiry timestamp; requested TTL is 60s
+    return {"value": value, "expires_at": expires_at, "expires_in_requested": 60, "provider": "grok", "transport": "websocket",
+            "url": "wss://api.x.ai/v1/realtime", "model": "grok-voice-latest", "voice": _grok_voice()}
+
+def tts_bytes(text, speaker=None, *, operator=False, selected_lane=None):
+    """Use the selected operator lane first; preserve the existing fallback.
+    Anonymous demo never inherits the operator's new provider selection."""
     t = speakable(text)
-    try:
-        audio = _rime_tts(t, speaker)
-        if audio:
-            return audio, "audio/mpeg"
-    except Exception:
-        pass
-    if CONFIG["el_key"] and CONFIG["el_voice"]:
-        # [sighs]-style tags → try the expressive v3 model; fall back to turbo w/o tags
-        if AUDIO_TAG.search(t):
+    with VOICE_LOCK:
+        lane = (selected_lane if selected_lane in VOICE_LANES else VOICE_LANE) if operator else "auto"
+    def _eleven():
+        if CONFIG["el_key"] and not CONFIG.get("el_voice"):
+            CONFIG["el_voice"] = "CwhRBWXzGAHq8TQ4Fs17"
+        if not (CONFIG["el_key"] and CONFIG["el_voice"]):
+            return None
+        clean = t
+        if AUDIO_TAG.search(clean):
             try:
-                return _tts_call(t, CONFIG["el_model_expr"],
-                                 {"stability": 0.5, "similarity_boost": 0.8}), "audio/mpeg"
+                return _tts_call(clean, CONFIG["el_model_expr"], {"stability": 0.5, "similarity_boost": 0.8})
             except Exception:
-                t = AUDIO_TAG.sub("", t)
+                clean = AUDIO_TAG.sub("", clean)
         try:
-            return _tts_call(t, CONFIG["el_model"], CONFIG["el_settings"]), "audio/mpeg"
+            return _tts_call(clean, CONFIG["el_model"], CONFIG["el_settings"])
         except Exception:
-            # one more attempt with minimal settings
-            try:
-                return _tts_call(t, "eleven_turbo_v2_5",
-                                 {"stability": 0.5, "similarity_boost": 0.8}), "audio/mpeg"
-            except Exception:
-                pass
-    try:
-        audio = _groq_tts(t)
-        if audio:
-            return audio, "audio/wav"
-    except Exception:
-        pass
+            return _tts_call(clean, "eleven_turbo_v2_5", {"stability": 0.5, "similarity_boost": 0.8})
+    calls = {"voicestudio": (lambda: _voicestudio_tts(t), "audio/wav"),
+             "grok": (lambda: _grok_tts(t), "audio/mpeg"),
+             "openai": (lambda: _openai_tts(t), "audio/mpeg"),
+             "rime": (lambda: _rime_tts(t, speaker), "audio/mpeg"),
+             "elevenlabs": (_eleven, "audio/mpeg"),
+             "groq": (lambda: _groq_tts(t), "audio/wav")}
+    order = list(dict.fromkeys(([lane] if lane != "auto" else []) + ["rime", "elevenlabs", "groq"]))
+    for name in order:
+        run, ctype = calls[name]
+        try:
+            audio = run()
+            if audio:
+                return audio, ctype
+        except Exception:
+            if name in ("grok", "openai"):
+                # An uncertain paid request must not trigger a second paid lane.
+                return None, None
     return None, None
 
 # ---------------------------------------------------------------- client demo
@@ -2955,6 +3094,10 @@ class Handler(BaseHTTPRequestHandler):
             if not sb:
                 self._json({"error": "spend bridge unavailable"}, 503); return
             self._json({"ok": True, "summary": sb.summary("pauli-effect")})
+        elif path == "/api/voice_lane":
+            if not OPERATOR_TOKEN and self.client_address[0] not in ("127.0.0.1", "::1"):
+                self._need_auth(); return
+            self._json(voice_lane_status())
         elif path == "/api/voices":
             self._json({"current": CONFIG.get("el_voice", ""),
                         "current_name": CONFIG.get("el_voice_name", "")})
@@ -3570,29 +3713,31 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._json({"error": "bad cmd"}, 400)
 
+        elif path == "/api/voice_lane":
+            if not OPERATOR_TOKEN and self.client_address[0] not in ("127.0.0.1", "::1"):
+                self._need_auth(); return
+            try:
+                self._json(set_voice_lane(data.get("lane")))
+            except (ValueError, AttributeError):
+                self._json({"error": "invalid voice lane"}, 400)
+
         elif path == "/api/realtime_session":
-            hold = self._paid_media_gate("realtime.exec", {}, "/api/realtime_session", 8000)
+            provider = data.get("provider") or os.environ.get("BARS_REALTIME_PROVIDER", "openai")
+            if provider not in ("openai", "grok"):
+                self._json({"error": "invalid realtime provider"}, 400); return
+            # Bind approval to the actual provider. Client must send it explicitly.
+            hold = self._paid_media_gate("realtime.exec", {"provider": provider}, "/api/realtime_session", 8000)
             if hold == "gated":
                 return
             try:
-                sess = mint_realtime()
-                if hold: BUDGET.settle(hold, 8000)               # conservative: at estimate
+                sess = mint_grok_realtime() if provider == "grok" else dict(mint_realtime(), provider="openai", transport="webrtc")
+                if hold: BUDGET.settle(hold, 8000)
                 self._json(sess)
-            except urllib.error.HTTPError as e:
+            except Exception:
                 if hold: BUDGET.fail(hold)
                 _receipt({"kind": "media_attempt", "lane": "realtime.exec", "paid": True,
-                          "ok": False, "error": f"OpenAI {e.code}"})
-                detail = ""
-                try:
-                    detail = e.read().decode()[:300]
-                except Exception:
-                    pass
-                self._json({"error": f"OpenAI {e.code}: {detail or e.reason}"}, 502)
-            except Exception as e:
-                if hold: BUDGET.fail(hold)
-                _receipt({"kind": "media_attempt", "lane": "realtime.exec", "paid": True,
-                          "ok": False, "error": str(e)[:160]})
-                self._json({"error": str(e)[:250]}, 500)
+                          "ok": False, "error": "provider unavailable"})
+                self._json({"error": "realtime provider unavailable"}, 502)
 
         elif path == "/voice":
             vid = (data.get("voice_id") or "").strip()
@@ -3702,13 +3847,18 @@ class Handler(BaseHTTPRequestHandler):
             text = (data.get("text") or "").strip()[:4000]     # input cap
             if not text:
                 self._json({"error": "empty"}, 400); return
-            hold = self._voice_gate("tts.exec", {"text": text}, "/tts",
+            with VOICE_LOCK:
+                selected_lane = VOICE_LANE
+            voice_payload = {"text": text}
+            if selected_lane != "auto":
+                voice_payload["lane"] = selected_lane
+            hold = self._voice_gate("tts.exec", voice_payload, "/tts",
                                     len(text) // 4 + 500)
             if hold == "gated":
                 return
             spk = str(data.get("speaker") or "").strip().lower()
             try:
-                audio, ctype = tts_bytes(text, spk or None)
+                audio, ctype = tts_bytes(text, spk or None, operator=True, selected_lane=selected_lane)
             except Exception as e:
                 if hold: BUDGET.fail(hold)
                 _receipt({"kind": "media_attempt", "lane": "tts.exec", "paid": True,

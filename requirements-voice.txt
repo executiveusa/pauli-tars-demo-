@@ -1,0 +1,2 @@
+# Optional OpenAI TTS SDK. The server uses stdlib HTTP if not installed.
+openai>=1.68.0
